@@ -142,5 +142,3 @@ The script reads from `data/` and creates or overwrites the generated reports in
 I wrote most of the R analysis for this Objective 1 component. My work included input checks, descriptive summaries, visualisations, the genre-level linear model, track-ID-clustered robust inference, pairwise comparisons, Holm adjustment, and export of the results. I can explain the repeated-track issue, the statistical workflow, and the limits of the findings.
 
 ---
-
-*This README describes the Objective 1 analysis artefact, not the full PDFA group submission. Update the dataset source and licence details before making the repository public.*
