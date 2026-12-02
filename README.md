@@ -1,14 +1,28 @@
 # Spotify Genre Popularity Analysis (R)
 
-An R-based analysis of how track-popularity scores differ across 114 genre labels. The project combines data validation, descriptive statistics, visual exploration, a genre-level linear model, track-clustered robust inference, and multiple-comparison-adjusted pairwise tests.
+**A statistical analysis of how track popularity differs across 114 genre labels, with validated data, clustered robust inference and multiple-comparison correction.**
 
-> **Project context:** Individual Objective 1 contribution to a university Programming for Data Analytics (PDFA) coursework project. This repository documents the analysis work; it does not claim that the entire group assignment was completed individually.
+The dataset has a structural catch: the same track can appear under several genres, so the rows are not independent. A naive analysis would treat them as independent and report overly confident results. This project detects that problem, adjusts the inference for it, and exports reproducible reports.
+
+> **Project context:** Individual Objective 1 contribution to a university Programming for Data Analytics (PDFA) group project. This repository documents my analysis work and does not claim the whole group assignment was done individually.
+
+## Highlights
+
+| What it demonstrates | How |
+|---|---|
+| **Data validation before analysis** | The script checks required columns, missing values, numeric types and duplicate track-genre pairs, and stops if they fail |
+| **Spotting a hidden data problem** | 17.49% of track IDs appear under multiple genres, so rows are not independent |
+| **Correct statistical handling** | HC1 cluster-robust covariance by `track_id` (`sandwich::vcovCL()`) |
+| **Multiple-comparison control** | 6,441 pairwise tests with Holm-adjusted p-values and Bonferroni simultaneous confidence intervals |
+| **Numerical care** | Tiny p-values are calculated in log form so they do not underflow to a false zero |
+| **Reproducible output** | One script produces every CSV and chart |
+| **Honest interpretation** | Results are stated as associations, with limitations listed |
 
 ## Results at a glance
 
 | Measure | Result |
 |---|---:|
-| Track–genre rows analysed | 111,361 |
+| Track-genre rows analysed | 111,361 |
 | Unique track IDs | 88,835 |
 | Genre labels | 114 |
 | Track IDs assigned to multiple genres | 15,536 (17.49%) |
@@ -16,61 +30,66 @@ An R-based analysis of how track-popularity scores differ across 114 genre label
 | Genre-only model R² | 0.2579 |
 | Overall clustered Wald test | 166,278.23 (113 df), *p* < 0.001 |
 | Pairwise genre comparisons | 6,441 |
-| Comparisons significant after Holm adjustment | 5,326 |
-| Highest mean popularity | `pop-film` — 59.26 |
-| Lowest mean popularity | `iranian` — 2.22 |
+| Significant after Holm adjustment | 5,326 (about 82.7%) |
+| Highest mean popularity | `pop-film` at 59.26 |
+| Lowest mean popularity | `iranian` at 2.22 |
 
-These results are from the successful local run of `analysis/03_obj1_genre_ahad.R`. The p-value shown as `< 0.001` is a reporting threshold, not an assertion that the probability is exactly zero.
+These come from the successful local run of `analysis/03_obj1_genre_ahad.R`. A p-value shown as `< 0.001` is a reporting threshold, not a claim that the probability is exactly zero.
 
-## Questions explored
+## 1. Questions explored
 
 - How is the dataset distributed across genre labels?
-- Which genre labels have the highest and lowest average popularity scores?
-- How do popularity distributions compare for selected high- and low-mean genres?
-- Is there an overall difference in mean popularity across genre labels?
-- Which pairs of genre means have the largest estimated differences, and which remain statistically significant after multiple-comparison adjustment?
+- Which genres have the highest and lowest average popularity?
+- How do popularity distributions compare between high-mean and low-mean genres?
+- Is there an overall difference in mean popularity across genres?
+- Which genre pairs differ most, and which differences survive multiple-comparison adjustment?
 
-## Dataset and validation
+## 2. How it works
 
-The analysis uses `data/obj1_genre_popularity.csv` and requires the following columns:
+```mermaid
+flowchart TD
+    A[CSV: track_id, track_genre, popularity] --> B[Validate input]
+    B --> C[Per-genre descriptive statistics]
+    B --> D[Check track reuse across genres]
+    C --> E[Charts: top/bottom 10, boxplots, Q-Q plots]
+    D --> F[Fit linear model: popularity ~ track_genre]
+    F --> G[Cluster-robust covariance by track_id]
+    G --> H[Overall Wald test]
+    G --> I[6,441 pairwise contrasts]
+    I --> J[Holm adjustment + Bonferroni confidence intervals]
+    E --> K[CSV and PNG outputs]
+    H --> K
+    J --> K
+```
 
-- `track_id` — track identifier used to identify repeated tracks.
-- `track_genre` — genre label associated with the row.
-- `popularity` — integer popularity score, ranging from 0 to 100 in the supplied data.
+### Step by step, in plain words
 
-The supplied file contains 111,361 track–genre rows and 88,835 unique track IDs. A track can appear under more than one genre label: 15,536 IDs (17.49%) appear in multiple genres, and one ID appears under as many as nine labels. The script checks the required columns, missing values in those columns, numeric popularity values, and duplicate `track_id`–`track_genre` pairs before analysis.
-
-**Data provenance and licence:** The source URL, original publisher/uploader, and redistribution licence were not included with the project materials available for this README. Verify and record those details before publishing the raw CSV to a public repository. If redistribution is not permitted, omit the CSV from GitHub and provide instructions for obtaining it from its authorised source.
-
-## Analysis workflow
-
-1. **Validate the input:** check required fields, missing values, popularity type, and duplicate track–genre pairs.
-2. **Describe the genres:** calculate the number of rows, mean, median, standard deviation, first quartile, and third quartile for each genre.
-3. **Inspect repeated tracks:** count unique track IDs, IDs assigned to multiple genres, and the maximum number of genre labels per ID.
-4. **Visualise the results:** create a top/bottom-ten mean comparison, boxplots for the five highest- and five lowest-mean genres, and Q–Q plots for four selected genres.
-5. **Fit a genre-only linear model:** estimate `popularity ~ track_genre` using `lm()`.
-6. **Use track-clustered inference:** estimate an HC1 cluster-robust covariance matrix by `track_id`, then conduct an overall Wald test of the genre effects.
-7. **Compare genre pairs:** estimate all 6,441 pairwise mean contrasts, calculate two-sided large-sample z-test p-values, apply the Holm adjustment, and calculate Bonferroni simultaneous 95% confidence intervals.
+1. **Validate the input.** The script checks that the three required columns exist, that nothing is missing, that popularity is numeric, and that no track-genre pair is duplicated. Bad data is caught before any statistics run.
+2. **Describe each genre.** For every genre it calculates the row count, mean, median, standard deviation and quartiles. This gives a first picture of which genres are popular and how spread out they are.
+3. **Check for repeated tracks.** It counts unique track IDs and how many appear under more than one genre. This is how the independence problem is discovered: 15,536 IDs repeat, and one appears under nine genres.
+4. **Visualise.** It draws the ten highest and lowest mean genres, boxplots for five high-mean and five low-mean genres, and Q-Q plots for four selected genres.
+5. **Fit a linear model.** `popularity ~ track_genre` estimates each genre's mean popularity. R² is about 0.26, so genre label alone explains roughly a quarter of the variation in this sample.
+6. **Correct the uncertainty.** Because one track can appear in several genres, the covariance matrix is clustered by `track_id`. Standard errors then reflect that repeated rows from the same track are related, and the overall Wald test checks whether all genre means could be equal.
+7. **Compare every pair of genres.** With 114 genres there are 6,441 pairwise comparisons. Testing that many at the 5% level would produce many false positives by chance, so the p-values are Holm-adjusted and confidence intervals use a Bonferroni correction. After that, 5,326 comparisons remain significant.
 
 ### Why cluster by `track_id`?
 
-The same track ID can contribute rows to more than one genre. Treating all track–genre rows as independent could understate uncertainty. The script therefore clusters the model covariance by track ID using `sandwich::vcovCL()` with the HC1 adjustment. This adjusts the covariance estimate for within-track dependence; it does not make genre labels mutually exclusive or remove every possible source of bias.
+If the same track contributes rows to several genres, treating every row as independent understates uncertainty. Clustering adjusts the covariance estimate for dependence within a track. It does not make genre labels mutually exclusive and does not remove every possible source of bias.
 
-### P-value reporting
+### Why log-scale p-values?
 
-The script calculates very small tail probabilities in log form and applies the Holm adjustment in log space. The CSVs contain readable p-value fields (for example, `< 0.001`) alongside log-probability fields. Convenience numeric probability columns are also exported, but an extremely small value can underflow to numeric zero in ordinary floating-point representation. Such a zero is a computer representation limit, not an exact probability of zero; use the corresponding log field and readable report field when interpreting these results.
+Some tail probabilities are so small that ordinary floating-point numbers round them to exactly 0. The script computes them in log form and applies the Holm adjustment in log space. The CSVs include readable fields (for example `< 0.001`) next to the log fields. A zero in a convenience numeric column is a computer limit, not a true zero probability.
 
-## Findings and interpretation
+## 3. Findings and interpretation
 
-- `pop-film` has the highest observed mean popularity score (59.26) among the 114 genre labels in this dataset.
-- `iranian` has the lowest observed mean (2.22).
-- The genre-only model has an R² of approximately 0.2579. In this sample, genre labels account for about 25.8% of the variation represented by this model; this is an in-sample model statistic, not a measure of performance on unseen data.
-- The overall clustered Wald test reports *p* < 0.001, providing evidence that not all genre means are equal under the fitted model and its covariance estimator.
-- Of the 6,441 pairwise comparisons, 5,326 have Holm-adjusted p-values below 0.05.
+- `pop-film` has the highest observed mean popularity (59.26) and `iranian` the lowest (2.22).
+- Genre alone gives R² of about 0.2579. This is an in-sample statistic, not a measure of performance on unseen data.
+- The clustered Wald test gives *p* < 0.001, which is evidence that not all genre means are equal under this model.
+- 5,326 of 6,441 pairwise comparisons remain significant after Holm adjustment.
 
-These are associations within the supplied dataset. They do **not** show that a genre label causes a track to become more or less popular.
+These are **associations** within this dataset. They do not show that a genre causes a track to be more or less popular.
 
-## Visualisations
+## 4. Visualisations
 
 ### Mean popularity: top and bottom ten genres
 
@@ -80,41 +99,75 @@ These are associations within the supplied dataset. They do **not** show that a 
 
 ![Selected genre boxplots](outputs/obj1_selected_genre_boxplots.png)
 
-### Q–Q plots: selected genre distributions
+### Q-Q plots: selected genre distributions
 
-![Q–Q plots for selected genres](outputs/obj1_genre_qq_plots.png)
+![Q-Q plots for selected genres](outputs/obj1_genre_qq_plots.png)
 
-The Q–Q plots show the raw popularity distributions for `pop-film`, `k-pop`, `pop`, and `latin`. They are exploratory distribution checks, not Q–Q plots of the fitted model's residuals.
+These plots show raw popularity distributions for `pop-film`, `k-pop`, `pop` and `latin`. They are exploratory checks, not Q-Q plots of the fitted model's residuals.
 
-## Run the analysis
+## 5. Dataset
 
-### Requirements
+The analysis reads `data/obj1_genre_popularity.csv` with three required columns:
 
-- R
-- The CRAN package [`sandwich`](https://cran.r-project.org/package=sandwich)
-- The dataset at `data/obj1_genre_popularity.csv`
+| Column | Meaning |
+|---|---|
+| `track_id` | Track identifier, used to detect repeated tracks and to cluster the covariance |
+| `track_genre` | Genre label for the row |
+| `popularity` | Integer popularity score, 0 to 100 |
 
-Install the package once if it is not already available:
+**Data provenance and licence:** The original source, publisher and redistribution licence were not included with the project materials. Verify and record them before publishing the raw CSV. If redistribution is not allowed, leave the CSV out of GitHub and explain where to obtain it.
 
-```r
-install.packages("sandwich")
+## 6. Run the analysis
+
+### Step 1: Install R
+
+- **Windows:** download R from **https://cran.r-project.org**, choose *Download R for Windows*, then *base*, and run the installer, clicking **Next** through each screen.
+- **macOS:** download the `.pkg` for your Mac from **https://cran.r-project.org**, open it and click **Continue** until it finishes.
+- **Linux:**
+  - Ubuntu/Debian: `sudo apt update && sudo apt install -y r-base`
+  - Fedora: `sudo dnf install -y R`
+  - Arch/CachyOS: `sudo pacman -S --needed r`
+
+Check it worked by opening a terminal (or Command Prompt) and running `R --version`. You should see a version number.
+
+### Step 2: Get the project and open a terminal inside it
+
+```bash
+git clone <your-repository-url>
+cd PDFA_R_Analytics
 ```
 
-Open the `PDFA_R_Analytics` folder as the working folder in Positron or another R environment. Run the script from that folder:
+Make sure `data/obj1_genre_popularity.csv` exists in this folder.
 
-```r
-source("analysis/03_obj1_genre_ahad.R")
+### Step 3: Install the required package (once)
+
+```bash
+Rscript -e 'install.packages("sandwich", repos="https://cloud.r-project.org")'
 ```
 
-Alternatively, from a terminal opened at the project root:
+### Step 4: Run the script from the project folder
 
 ```bash
 Rscript analysis/03_obj1_genre_ahad.R
 ```
 
-The script reads from `data/` and creates or overwrites the generated reports in `outputs/`.
+Or, inside an R session started from the project folder:
 
-## Generated outputs
+```r
+source("analysis/03_obj1_genre_ahad.R")
+```
+
+The script reads from `data/` and creates (or overwrites) the reports in `outputs/`.
+
+**Common problems**
+
+| Problem | Fix |
+|---|---|
+| `Rscript` not found | Close and reopen the terminal, or reinstall R and tick the option to add it to PATH (Windows) |
+| "cannot open file data/..." | You are in the wrong folder. `cd` into the project root |
+| "there is no package called sandwich" | Repeat Step 3 |
+
+## 7. Generated outputs
 
 | File | Contents |
 |---|---|
@@ -122,23 +175,34 @@ The script reads from `data/` and creates or overwrites the generated reports in
 | `obj1_track_structure.csv` | Track reuse across genre labels |
 | `obj1_top_bottom_genres.png` | Mean popularity for the top and bottom ten genres |
 | `obj1_selected_genre_boxplots.png` | Popularity distributions for selected genres |
-| `obj1_genre_qq_plots.png` | Q–Q plots for four selected genre distributions |
-| `obj1_overall_genre_test.csv` | Overall clustered Wald test and p-value reporting fields |
-| `obj1_pairwise_genre_comparisons.csv` | All pairwise contrasts, p-values, Holm adjustments, and confidence intervals |
+| `obj1_genre_qq_plots.png` | Q-Q plots for four selected genres |
+| `obj1_overall_genre_test.csv` | Overall clustered Wald test and p-value fields |
+| `obj1_pairwise_genre_comparisons.csv` | All pairwise contrasts, p-values, Holm adjustments and confidence intervals |
 | `obj1_largest_genre_differences.csv` | Ten largest absolute estimated genre differences |
-| `obj1_key_results.csv` | Compact summary of key analysis results |
+| `obj1_key_results.csv` | Compact summary of key results |
 
-## Limitations
+## 8. Limitations
 
-- **Observational data:** the analysis identifies differences and associations, not causal effects.
-- **Overlapping genre membership:** one track may appear under multiple labels. Clustered covariance accounts for repeated track IDs in inference, but the genre groups still overlap in their membership.
-- **Limited predictors:** the model includes genre only. It does not adjust for artist, release date, track characteristics, promotion, playlist exposure, or other potential factors.
-- **Popularity score characteristics:** the score is bounded and discrete. The Q–Q plots are descriptive diagnostics for selected raw distributions; they do not alone establish whether the linear model is appropriate.
-- **Model scope:** R² is calculated on the analysed data. No holdout set or out-of-sample predictive evaluation is part of this analysis.
-- **Data provenance:** the dataset's original source and reuse licence still need to be verified before public redistribution.
+- **Observational data:** shows differences and associations, not causal effects.
+- **Overlapping genre membership:** clustering accounts for repeated track IDs in inference, but genre groups still overlap.
+- **Limited predictors:** the model includes genre only. Artist, release date, track features, promotion and playlist exposure are not adjusted for.
+- **Score characteristics:** popularity is bounded and discrete, and the Q-Q plots alone do not establish that a linear model is appropriate.
+- **No out-of-sample evaluation:** R² is in-sample, with no holdout set.
+- **Data provenance:** the source and reuse licence still need verification.
 
-## My contribution
+## 9. Roadmap
 
-I wrote most of the R analysis for this Objective 1 component. My work included input checks, descriptive summaries, visualisations, the genre-level linear model, track-ID-clustered robust inference, pairwise comparisons, Holm adjustment, and export of the results. I can explain the repeated-track issue, the statistical workflow, and the limits of the findings.
+- [ ] Add a model with more predictors (for example track features) and compare it against the genre-only model
+- [ ] Add a holdout evaluation to report out-of-sample performance
+- [ ] Add residual diagnostics for the fitted model
+- [ ] Add an automated check that the script reproduces the key results table
+- [ ] Reproduce the pipeline in Python with SQL aggregation
+- [ ] Verify and document the dataset source and licence
+
+## 10. My contribution
+
+I wrote most of the R analysis for this Objective 1 component: input checks, descriptive summaries, visualisations, the genre-level linear model, track-clustered robust inference, pairwise comparisons, Holm adjustment and export of results. I can explain the repeated-track issue, the statistical workflow and the limits of the findings.
 
 ---
+
+Part of university coursework in Programming for Data Analytics.
